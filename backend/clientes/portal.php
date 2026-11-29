@@ -118,6 +118,7 @@ try {
          INNER JOIN contrato c ON c.id_contrato = f.id_contrato
          INNER JOIN periodo_facturacion pf ON pf.id_periodo = f.id_periodo
          WHERE c.id_cliente = :id_cliente
+           AND COALESCE(f.fecha_servicio_inicio, pf.fecha_inicio) <= CURRENT_DATE()
            AND NOT EXISTS (
                 SELECT 1 FROM admin_bajas b
                 WHERE b.entidad COLLATE utf8mb4_unicode_ci = 'facturas' COLLATE utf8mb4_unicode_ci

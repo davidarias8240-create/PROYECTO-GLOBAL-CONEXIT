@@ -32,6 +32,16 @@ function sumarDias(fecha, dias) {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
 }
 
+function vencimientoPeriodo(fecha, dias, finPeriodo) {
+  const vencimientoBase = sumarDias(fecha, dias);
+  if (!vencimientoBase || !finPeriodo) return vencimientoBase;
+  const [anio, mes] = finPeriodo.split("-").map(Number);
+  const ultimoDia = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
+  const dia = Math.min(Number(vencimientoBase.slice(8, 10)), ultimoDia);
+  const vencimientoMes = `${finPeriodo.slice(0, 7)}-${String(dia).padStart(2, "0")}`;
+  return vencimientoMes >= vencimientoBase ? vencimientoMes : vencimientoBase;
+}
+
 function formatoFecha(fecha) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(fecha || ""));
   return match ? `${match[3]}/${match[2]}/${match[1]}` : "—";
@@ -101,13 +111,17 @@ function FacturasAdmin({ customerId = null }) {
     () => ciclos.find((ciclo) => String(ciclo.id_ciclo) === String(cicloId)),
     [cicloId, ciclos],
   );
-  const vencimientoSugerido = useMemo(
-    () => sumarDias(fechaEmision, Number(cicloSeleccionado?.dias_vencimiento || 0)),
-    [cicloSeleccionado, fechaEmision],
-  );
   const rangoCiclo = useMemo(
     () => fechasCiclo(cicloSeleccionado, mes),
     [cicloSeleccionado, mes],
+  );
+  const vencimientoSugerido = useMemo(
+    () => vencimientoPeriodo(
+      fechaEmision,
+      Number(cicloSeleccionado?.dias_vencimiento || 0),
+      rangoCiclo?.fin,
+    ),
+    [cicloSeleccionado, fechaEmision, rangoCiclo],
   );
   const solicitud = useMemo(() => {
     if (!cicloId || !/^\d{4}-\d{2}$/.test(mes)) return null;

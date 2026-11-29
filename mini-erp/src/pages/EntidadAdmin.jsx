@@ -776,13 +776,15 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
   useEffect(() => {
     if (!showForm || entity !== "facturas" || editingId || !billingCycleId) return;
     const cycle = billingCycles.find((item) => String(item.id_ciclo) === String(billingCycleId));
-    const fechaVencimiento = cycle
-      ? addDaysToDate(values.fecha_emision, Number(cycle.dias_vencimiento))
-      : "";
+    const period = metadata?.columnas
+      ?.find((column) => column.name === "id_periodo")
+      ?.options?.find((option) => String(option.value) === String(values.id_periodo));
+    const fechaVencimiento = period?.details?.fecha_vencimiento
+      || (cycle ? addDaysToDate(values.fecha_emision, Number(cycle.dias_vencimiento)) : "");
     if (fechaVencimiento && fechaVencimiento !== values.fecha_vencimiento) {
       setValues((current) => ({ ...current, fecha_vencimiento: fechaVencimiento }));
     }
-  }, [billingCycleId, billingCycles, editingId, entity, showForm, values.fecha_emision, values.fecha_vencimiento]);
+  }, [billingCycleId, billingCycles, editingId, entity, metadata, showForm, values.fecha_emision, values.fecha_vencimiento, values.id_periodo]);
 
   useEffect(() => {
     if (!showForm) return undefined;
@@ -2162,7 +2164,7 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
       </div>
 
       <div className="tabla-container admin-entity-table">
-        <table className="table table-striped table-hover">
+        <table className={`table table-striped table-hover${tableColumns.length + (hasRowActions ? 1 : 0) > 9 ? " admin-entity-table--wide" : ""}`}>
           <thead className="table-dark">
             <tr>
               {tableColumns.map((column) => <th key={column.name}>{humanize(column.name.replace(/^id_/, ""))}</th>)}

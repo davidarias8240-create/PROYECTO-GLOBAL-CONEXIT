@@ -86,9 +86,10 @@ if ($operacion === "obtener_periodo") {
         $existe->execute([":id_ciclo" => $idCiclo, ":anio" => $anio, ":mes" => $mes]);
         $yaExistia = $existe->fetchColumn();
         $periodo = obtenerOCrearPeriodo($pdo, $idCiclo, $anio, $mes, $fechaEmision);
-        $fechaVencimiento = fechaVencimientoCiclo(
+        $fechaVencimiento = fechaVencimientoPeriodo(
             $fechaEmision,
-            (int) $periodo["dias_vencimiento"]
+            (int) $periodo["dias_vencimiento"],
+            (string) $periodo["fecha_fin"]
         );
         if (!$yaExistia) {
             $auditoria = $pdo->prepare(

@@ -1291,9 +1291,10 @@ try {
             $values["total"] = $servicioFactura["total"];
             $values["saldo"] = $servicioFactura["total"];
             if (empty($values["fecha_vencimiento"])) {
-                $values["fecha_vencimiento"] = fechaVencimientoCiclo(
+                $values["fecha_vencimiento"] = fechaVencimientoPeriodo(
                     (string) $values["fecha_emision"],
-                    (int) $reglaPeriodo["dias_vencimiento"]
+                    (int) $reglaPeriodo["dias_vencimiento"],
+                    (string) $reglaPeriodo["periodo_fin"]
                 );
             }
             if (existeFacturaParaPeriodo($pdo, $idContratoFactura, $idPeriodoFactura)) {

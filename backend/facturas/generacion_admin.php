@@ -222,9 +222,10 @@ function previsualizarGeneracionFacturas(PDO $pdo, array $entrada, array $ciclo)
         ],
         "fecha_emision" => $entrada["fecha_emision"],
         "fecha_vencimiento" => $entrada["fecha_vencimiento"],
-        "fecha_vencimiento_sugerida" => fechaVencimientoCiclo(
+        "fecha_vencimiento_sugerida" => fechaVencimientoPeriodo(
             $entrada["fecha_emision"],
-            (int) $ciclo["dias_vencimiento"]
+            (int) $ciclo["dias_vencimiento"],
+            $periodo["fecha_fin"]
         ),
         "elegibles" => $elegibles,
         "omitidas" => $omitidas,

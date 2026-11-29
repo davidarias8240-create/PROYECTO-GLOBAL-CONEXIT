@@ -186,9 +186,10 @@ function procesarContrato(
             ":descripcion" => $descripcion,
             ":numero" => $numero,
             ":fecha_emision" => $fechaEmision,
-            ":fecha_vencimiento" => fechaVencimientoCiclo(
+            ":fecha_vencimiento" => fechaVencimientoPeriodo(
                 $fechaEmision,
-                (int) $ciclo["dias_vencimiento"]
+                (int) $ciclo["dias_vencimiento"],
+                (string) $periodo["fin"]
             ),
             ":total" => $servicioFactura["total"],
             ":saldo" => $servicioFactura["total"],
