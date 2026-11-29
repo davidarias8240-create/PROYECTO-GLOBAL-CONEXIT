@@ -52,6 +52,33 @@ function fechaVencimientoCiclo(string $fechaEmision, int $diasVencimiento): stri
     return $emision->modify("+{$diasVencimiento} days")->format("Y-m-d");
 }
 
+function fechaVencimientoPeriodo(
+    string $fechaEmision,
+    int $diasVencimiento,
+    string $fechaFinPeriodo
+): string {
+    $fechaBase = fechaVencimientoCiclo($fechaEmision, $diasVencimiento);
+    $zona = new DateTimeZone("America/Bogota");
+    $finPeriodo = DateTimeImmutable::createFromFormat("!Y-m-d", $fechaFinPeriodo, $zona);
+    $errores = DateTimeImmutable::getLastErrors();
+    if (!$finPeriodo
+        || ($errores !== false && ($errores["warning_count"] > 0 || $errores["error_count"] > 0))
+        || $finPeriodo->format("Y-m-d") !== $fechaFinPeriodo) {
+        throw new InvalidArgumentException("La fecha final del período no es válida");
+    }
+
+    $mesVencimiento = $finPeriodo->modify("first day of this month");
+    $diaVencimiento = (int) substr($fechaBase, 8, 2);
+    $diaVencimiento = min($diaVencimiento, (int) $mesVencimiento->format("t"));
+    $fechaProyectada = $mesVencimiento->setDate(
+        (int) $mesVencimiento->format("Y"),
+        (int) $mesVencimiento->format("n"),
+        $diaVencimiento
+    )->format("Y-m-d");
+
+    return $fechaProyectada >= $fechaBase ? $fechaProyectada : $fechaBase;
+}
+
 function calcularServicioFactura(
     string $fechaActivacion,
     string $inicioPeriodo,
@@ -171,7 +198,11 @@ function obtenerOCrearPeriodo(
             "today",
             new DateTimeZone("America/Bogota")
         ))->format("Y-m-d");
-        $vencimiento = fechaVencimientoCiclo($fechaEmision, (int) $ciclo["dias_vencimiento"]);
+        $vencimiento = fechaVencimientoPeriodo(
+            $fechaEmision,
+            (int) $ciclo["dias_vencimiento"],
+            $fechas["periodo_fin"]
+        );
         $insertar = $pdo->prepare(
             "INSERT INTO periodo_facturacion
                 (id_ciclo, anio, mes, fecha_inicio, fecha_fin, fecha_vencimiento, estado)
