@@ -6,6 +6,7 @@ if (PHP_SAPI !== "cli") {
 }
 
 require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/customer_history.php";
 require_once __DIR__ . "/../periodos/ciclo_service.php";
 require_once __DIR__ . "/factura_service.php";
 
@@ -165,6 +166,11 @@ function procesarContrato(
 
         $numero = generarNumeroFactura($pdo, $idContrato, (string) $periodo["inicio"]);
         $descripcion = descripcionFactura($actual["nombre_plan"], $servicioFactura);
+        $fechaVencimiento = fechaVencimientoPeriodo(
+            $fechaEmision,
+            (int) $ciclo["dias_vencimiento"],
+            (string) $periodo["fin"]
+        );
 
         $insertarFactura = $pdo->prepare(
             "INSERT INTO factura
@@ -186,11 +192,7 @@ function procesarContrato(
             ":descripcion" => $descripcion,
             ":numero" => $numero,
             ":fecha_emision" => $fechaEmision,
-            ":fecha_vencimiento" => fechaVencimientoPeriodo(
-                $fechaEmision,
-                (int) $ciclo["dias_vencimiento"],
-                (string) $periodo["fin"]
-            ),
+            ":fecha_vencimiento" => $fechaVencimiento,
             ":total" => $servicioFactura["total"],
             ":saldo" => $servicioFactura["total"],
         ]);
@@ -210,6 +212,11 @@ function procesarContrato(
                 "dias_facturados" => $servicioFactura["dias_facturados"],
                 "total" => $servicioFactura["total"],
             ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
+        ]);
+        registrarHistorialCambioCliente($pdo, "factura", $idFactura, "GENERAR_AUTOMATICA", null, [
+            "numero" => $numero,
+            "total" => $servicioFactura["total"],
+            "fecha_vencimiento" => $fechaVencimiento,
         ]);
         $pdo->commit();
         return "generada";

@@ -109,6 +109,18 @@ function ticketStatusLabel(status) {
   return labels[status] || status;
 }
 
+function orderStatusLabel(status) {
+  const labels = {
+    PENDIENTE: "Pendiente",
+    PROGRAMADA: "Programada",
+    EN_PROCESO: "En proceso",
+    REPROGRAMADA: "Reprogramada",
+    CERRADA: "Cerrada",
+    CANCELADA: "Cancelada",
+  };
+  return labels[status] || status;
+}
+
 function technicianOrderStatuses(state, hasSchedule) {
   const transitions = {
     PENDIENTE: ["PROGRAMADA", "CANCELADA"],
@@ -118,8 +130,8 @@ function technicianOrderStatuses(state, hasSchedule) {
     CERRADA: [],
     CANCELADA: [],
   };
-  return [state, ...(transitions[state] || [])].filter((status) =>
-    status !== "PROGRAMADA" || hasSchedule
+  return [state, ...(transitions[state] || [])].filter((status, index) =>
+    index === 0 || !["PROGRAMADA", "REPROGRAMADA"].includes(status) || hasSchedule
   );
 }
 
@@ -541,7 +553,12 @@ function EntityField({
 
   if (column.enum?.length || column.relation) {
     const options = column.enum?.length
-      ? column.enum.map((option) => ({ value: option, label: option }))
+      ? column.enum.map((option) => ({
+          value: option,
+          label: entity === "ordenes" && column.name === "estado"
+            ? orderStatusLabel(option)
+            : option,
+        }))
       : column.options || [];
     const query = relationSearch.trim().toLocaleLowerCase("es");
     const filteredOptions = query
@@ -654,6 +671,7 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [ticketStatus, setTicketStatus] = useState("");
   const [ticketComment, setTicketComment] = useState("");
+  const [orderChangeNote, setOrderChangeNote] = useState("");
   const [loadingTicketDetail, setLoadingTicketDetail] = useState(false);
   const [savingTicket, setSavingTicket] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -719,7 +737,7 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
   }, [entity, loadData, search]);
 
   useEffect(() => {
-    if (!showForm || !["contratos", "tickets", "solicitudes"].includes(entity)) return undefined;
+    if (!showForm || !["contratos", "tickets", "solicitudes", "interacciones"].includes(entity)) return undefined;
     const requestId = ++relationRequestSequence.current;
     const selectedClientId = values.id_cliente || null;
     let cancelled = false;
@@ -921,6 +939,7 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
     setCustomer({});
     setAddress({});
     setPassword("");
+    setOrderChangeNote("");
   };
 
   const openTicketDetail = async (row) => {
@@ -942,6 +961,7 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
   const closeTicketDetail = () => {
     setSelectedTicket(null);
     setTicketComment("");
+    setOrderChangeNote("");
   };
 
   const handleCreateContractFromRequest = async (row) => {
@@ -970,6 +990,10 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
   const handleTicketManagement = async (event) => {
     event.preventDefault();
     if (!selectedTicket) return;
+    if (!ticketComment.trim()) {
+      setError("Describe la gestión realizada antes de guardar el historial del ticket.");
+      return;
+    }
 
     setSavingTicket(true);
     setError("");
@@ -1091,7 +1115,7 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
       if (column.name === "id_cliente" && String(current.id_cliente ?? "") !== String(value)) {
         for (const relatedColumn of formColumns) {
           if (relatedColumn.name === "id_cliente") continue;
-          if (["direccion", "contrato", "factura"].includes(relatedColumn.relation?.table)) {
+          if (["direccion", "contrato", "factura", "ticket", "orden_servicio"].includes(relatedColumn.relation?.table)) {
             next[relatedColumn.name] = "";
           }
         }
@@ -1252,6 +1276,7 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
     setFieldErrors({});
     setAddress({});
     setPassword("");
+    setOrderChangeNote("");
     setShowForm(true);
   };
 
@@ -1274,6 +1299,9 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
         }
       : values;
     const errors = validateFieldSet(activeFormColumns, validationValues, entity);
+    if (entity === "ordenes" && editingId && !orderChangeNote.trim()) {
+      errors.observacion_gestion = "Describe el cambio realizado para guardar el historial de la orden.";
+    }
     if ((entity === "clientes" && !editingId) || (entity === "usuarios" && !editingId && isClientRole)) {
       for (const field of addressFields) {
         if (field.required && !address[field.name]?.trim()) {
@@ -1330,6 +1358,9 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
 
     try {
       const payload = { datos };
+      if (entity === "ordenes" && editingId) {
+        payload.observacion_gestion = orderChangeNote.trim();
+      }
       if (entity === "clientes" && !editingId) {
         payload.direccion = address;
       }
@@ -1445,6 +1476,10 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
                         {item.estado || item.tipo || item.plan_nombre || item.fecha || item.fecha_emision || item.fecha_creacion || item.fecha_inicio || item.fecha_fin || item.canal || item.motivo}
                       </div>
                     )}
+                    {item.id_ticket && <div className="text-muted small">Ticket #{item.id_ticket}{item.ticket_asunto ? ` · ${item.ticket_asunto}` : ""}</div>}
+                    {item.id_orden && <div className="text-muted small">Orden de servicio #{item.id_orden}</div>}
+                    {item.descripcion && <p className="small text-break mb-0 mt-1">{item.descripcion}</p>}
+                    {item.accion_pendiente && <div className="small text-muted">Pendiente: {item.accion_pendiente}</div>}
                   </div>
                   <div className="text-end small">
                     {item.valor != null && <div>{formatMoney(item.valor)}</div>}
@@ -1676,6 +1711,7 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
     }
     const value = row[column.name];
     if (value === null || value === undefined || value === "") return "—";
+    if (entity === "ordenes" && column.name === "estado") return orderStatusLabel(value);
     if (column.relation) {
       const option = column.options?.find((item) => String(item.value) === String(value));
       if (option) return option.label;
@@ -1720,7 +1756,10 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
       if (currentOrder) {
         fieldColumn = {
           ...column,
-          enum: technicianOrderStatuses(currentOrder.estado, Boolean(currentOrder.fecha_programada)),
+          enum: technicianOrderStatuses(
+            currentOrder.estado,
+            Boolean(values.fecha_programada && values.franja_atencion),
+          ),
         };
       }
     }
@@ -1758,7 +1797,23 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
               rows.find((row) => String(row[metadata.clave]) === String(editingId))?.estado
             ))
         )}
-        requiredOverride={entity === "clientes" && column.name === "correo" && !editingId ? true : undefined}
+        requiredOverride={
+          entity === "interacciones" && column.name === "id_cliente"
+            ? true
+            : entity === "ordenes"
+              && editingId
+              && Array.isArray(metadata.permisos?.campos_edicion)
+              && (
+                (["PROGRAMADA", "REPROGRAMADA"].includes(values.estado)
+                  && ["fecha_programada", "franja_atencion"].includes(column.name))
+                || (values.estado === "REPROGRAMADA" && column.name === "motivo_reprogramacion")
+                || (values.estado === "CERRADA" && column.name === "resultado")
+              )
+              ? true
+            : entity === "clientes" && column.name === "correo" && !editingId
+              ? true
+              : undefined
+        }
       />
     );
   };
@@ -1935,6 +1990,7 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
                   onChange={(event) => setTicketComment(event.target.value)}
                   maxLength={5000}
                   rows={3}
+                  required
                 />
               </label>
             </div>
@@ -1942,7 +1998,7 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
               <button
                 className="btn btn-success"
                 type="submit"
-                disabled={savingTicket || (ticketStatus === selectedTicket.ticket.estado && !ticketComment.trim())}
+                disabled={savingTicket || !ticketComment.trim()}
               >
                 {savingTicket ? "Guardando..." : "Guardar seguimiento"}
               </button>
@@ -2130,6 +2186,24 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
                     </Step>
                   ))}
                 </Stepper>
+                {entity === "ordenes" && editingId && (
+                  <div className="px-4 pb-4">
+                    <label className="admin-entity-field admin-entity-field--wide">
+                      <span>Observación obligatoria del cambio *</span>
+                      <textarea
+                        className={`form-control${fieldErrors.observacion_gestion ? " is-invalid" : ""}`}
+                        value={orderChangeNote}
+                        onChange={(event) => setOrderChangeNote(event.target.value)}
+                        maxLength={5000}
+                        required
+                        aria-invalid={Boolean(fieldErrors.observacion_gestion)}
+                      />
+                      {fieldErrors.observacion_gestion && (
+                        <small className="text-danger" role="alert">{fieldErrors.observacion_gestion}</small>
+                      )}
+                    </label>
+                  </div>
+                )}
               </div>
               <footer className="admin-form-modal__footer">
                 <button

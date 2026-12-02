@@ -63,12 +63,18 @@ function permisosPanelAdministrativo(string $rol): array
                     "leer" => true, "crear" => true, "editar" => true, "archivar" => false,
                     "campos_edicion" => [], "gestion_ticket" => true,
                 ],
-                "interacciones" => $soloLectura,
+                "interacciones" => [
+                    "leer" => true, "crear" => true, "editar" => false, "archivar" => false,
+                    "campos_edicion" => [],
+                ],
                 "notificaciones" => $soloLectura,
                 "planes" => $soloLectura,
                 "contratos" => $soloLectura,
                 "periodos" => $soloLectura,
-                "ordenes" => $soloLectura,
+                "ordenes" => [
+                    "leer" => true, "crear" => true, "editar" => false, "archivar" => false,
+                    "campos_edicion" => [],
+                ],
                 "facturas" => $soloLectura,
                 "pagos" => $soloLectura,
             ],
@@ -85,11 +91,16 @@ function permisosPanelAdministrativo(string $rol): array
                     "leer" => true, "crear" => false, "editar" => true, "archivar" => false,
                     "campos_edicion" => [], "gestion_ticket" => true,
                 ],
-                "interacciones" => $soloLectura,
+                "interacciones" => [
+                    "leer" => true, "crear" => true, "editar" => false, "archivar" => false,
+                    "campos_edicion" => [],
+                ],
                 "notificaciones" => $soloLectura,
                 "ordenes" => [
                     "leer" => true, "crear" => false, "editar" => true, "archivar" => false,
-                    "campos_edicion" => ["estado", "resultado", "motivo_reprogramacion"],
+                    "campos_edicion" => [
+                        "estado", "fecha_programada", "franja_atencion", "resultado", "motivo_reprogramacion",
+                    ],
                 ],
             ],
         ],
@@ -128,6 +139,12 @@ function campoEditableAdministrativo(string $rol, string $entidad, string $campo
 
 function campoCreableAdministrativo(string $rol, string $entidad, string $campo): bool
 {
+    if ($entidad === "interacciones") {
+        return in_array($campo, [
+            "id_cliente", "id_ticket", "id_orden", "canal", "razon", "descripcion", "accion_pendiente",
+        ], true);
+    }
+
     if ($rol === "ADMINISTRADOR") {
         return true;
     }
@@ -138,6 +155,10 @@ function campoCreableAdministrativo(string $rol, string $entidad, string $campo)
             "direcciones" => ["id_cliente", "direccion", "ciudad", "departamento", "referencia"],
             "solicitudes" => ["id_cliente", "nombre_contacto", "correo", "telefono", "tipo_solicitud", "mensaje"],
             "tickets" => ["id_cliente", "asunto", "descripcion", "prioridad"],
+            "ordenes" => ["id_contrato", "id_direccion", "tipo", "descripcion", "prioridad"],
+            "interacciones" => [
+                "id_cliente", "id_ticket", "id_orden", "canal", "razon", "descripcion", "accion_pendiente",
+            ],
         ],
     ];
 
@@ -149,11 +170,7 @@ function filtroAlcanceAdministrativo(string $rol, string $entidad): ?string
     if ($rol === "ASESOR_COMERCIAL") {
         return match ($entidad) {
             "tickets" => "(t.id_usuario_responsable = :scope_user OR t.id_usuario_responsable IS NULL)",
-            "interacciones" => "EXISTS (
-                SELECT 1 FROM ticket ts
-                WHERE ts.id_ticket = t.id_ticket
-                  AND (ts.id_usuario_responsable = :scope_user OR ts.id_usuario_responsable IS NULL)
-            )",
+            "interacciones" => null,
             default => null,
         };
     }
@@ -163,18 +180,38 @@ function filtroAlcanceAdministrativo(string $rol, string $entidad): ?string
     }
 
     return match ($entidad) {
-        "tickets" => "t.id_usuario_responsable = :scope_user",
-        "ordenes" => "t.id_usuario_tecnico = :scope_user",
-        "interacciones" => "EXISTS (
-            SELECT 1 FROM ticket ts
-            WHERE ts.id_ticket = t.id_ticket
-              AND ts.id_usuario_responsable = :scope_user
+        "tickets" => "(t.id_usuario_responsable = :scope_user OR t.id_usuario_responsable IS NULL)",
+        "ordenes" => "(t.id_usuario_tecnico = :scope_user OR t.id_usuario_tecnico IS NULL)",
+        "interacciones" => "(
+            EXISTS (
+                SELECT 1 FROM ticket ts
+                WHERE ts.id_cliente = t.id_cliente
+                  AND (ts.id_usuario_responsable = :scope_ticket_user OR ts.id_usuario_responsable IS NULL)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM admin_bajas bx
+                      WHERE bx.entidad COLLATE utf8mb4_unicode_ci = 'tickets' COLLATE utf8mb4_unicode_ci
+                        AND bx.id_registro COLLATE utf8mb4_unicode_ci =
+                            CAST(ts.id_ticket AS CHAR) COLLATE utf8mb4_unicode_ci
+                  )
+            )
+            OR EXISTS (
+                SELECT 1 FROM orden_servicio os
+                INNER JOIN contrato co ON co.id_contrato = os.id_contrato
+                WHERE co.id_cliente = t.id_cliente
+                  AND (os.id_usuario_tecnico = :scope_order_user OR os.id_usuario_tecnico IS NULL)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM admin_bajas bx
+                      WHERE bx.entidad COLLATE utf8mb4_unicode_ci = 'ordenes' COLLATE utf8mb4_unicode_ci
+                        AND bx.id_registro COLLATE utf8mb4_unicode_ci =
+                            CAST(os.id_orden AS CHAR) COLLATE utf8mb4_unicode_ci
+                  )
+            )
         )",
         "clientes" => "(
             EXISTS (
                 SELECT 1 FROM ticket ts
                 WHERE ts.id_cliente = t.id_cliente
-                  AND ts.id_usuario_responsable = :scope_ticket_user
+                  AND (ts.id_usuario_responsable = :scope_ticket_user OR ts.id_usuario_responsable IS NULL)
                   AND NOT EXISTS (
                       SELECT 1 FROM admin_bajas bx
                       WHERE bx.entidad COLLATE utf8mb4_unicode_ci = 'tickets' COLLATE utf8mb4_unicode_ci
@@ -187,7 +224,7 @@ function filtroAlcanceAdministrativo(string $rol, string $entidad): ?string
                 FROM orden_servicio os
                 INNER JOIN contrato cos ON cos.id_contrato = os.id_contrato
                 WHERE cos.id_cliente = t.id_cliente
-                  AND os.id_usuario_tecnico = :scope_order_user
+                  AND (os.id_usuario_tecnico = :scope_order_user OR os.id_usuario_tecnico IS NULL)
                   AND NOT EXISTS (
                       SELECT 1 FROM admin_bajas bx
                       WHERE bx.entidad COLLATE utf8mb4_unicode_ci = 'ordenes' COLLATE utf8mb4_unicode_ci
@@ -206,7 +243,7 @@ function filtroAlcanceAdministrativo(string $rol, string $entidad): ?string
             EXISTS (
                 SELECT 1 FROM ticket ts
                 WHERE ts.id_cliente = t.id_cliente
-                  AND ts.id_usuario_responsable = :scope_ticket_user
+                  AND (ts.id_usuario_responsable = :scope_ticket_user OR ts.id_usuario_responsable IS NULL)
                   AND NOT EXISTS (
                       SELECT 1 FROM admin_bajas bx
                       WHERE bx.entidad COLLATE utf8mb4_unicode_ci = 'tickets' COLLATE utf8mb4_unicode_ci
@@ -217,7 +254,7 @@ function filtroAlcanceAdministrativo(string $rol, string $entidad): ?string
             OR EXISTS (
                 SELECT 1 FROM orden_servicio os
                 WHERE os.id_direccion = t.id_direccion
-                  AND os.id_usuario_tecnico = :scope_order_user
+                  AND (os.id_usuario_tecnico = :scope_order_user OR os.id_usuario_tecnico IS NULL)
                   AND NOT EXISTS (
                       SELECT 1 FROM admin_bajas bx
                       WHERE bx.entidad COLLATE utf8mb4_unicode_ci = 'ordenes' COLLATE utf8mb4_unicode_ci
@@ -229,7 +266,7 @@ function filtroAlcanceAdministrativo(string $rol, string $entidad): ?string
         "solicitudes" => "(EXISTS (
             SELECT 1 FROM ticket ts
             WHERE ts.id_cliente = t.id_cliente
-              AND ts.id_usuario_responsable = :scope_ticket_user
+              AND (ts.id_usuario_responsable = :scope_ticket_user OR ts.id_usuario_responsable IS NULL)
               AND NOT EXISTS (
                   SELECT 1 FROM admin_bajas bx
                   WHERE bx.entidad COLLATE utf8mb4_unicode_ci = 'tickets' COLLATE utf8mb4_unicode_ci
@@ -241,7 +278,7 @@ function filtroAlcanceAdministrativo(string $rol, string $entidad): ?string
             FROM orden_servicio os
             INNER JOIN contrato cos ON cos.id_contrato = os.id_contrato
             WHERE cos.id_cliente = t.id_cliente
-              AND os.id_usuario_tecnico = :scope_order_user
+              AND (os.id_usuario_tecnico = :scope_order_user OR os.id_usuario_tecnico IS NULL)
               AND NOT EXISTS (
                   SELECT 1 FROM admin_bajas bx
                   WHERE bx.entidad COLLATE utf8mb4_unicode_ci = 'ordenes' COLLATE utf8mb4_unicode_ci
@@ -262,6 +299,13 @@ function filtroAlcanceAdministrativo(string $rol, string $entidad): ?string
 
 function parametrosAlcanceAdministrativo(string $rol, string $entidad, int $idUsuario): array
 {
+    if ($rol === "TECNICO" && $entidad === "interacciones") {
+        return [
+            ":scope_ticket_user" => $idUsuario,
+            ":scope_order_user" => $idUsuario,
+        ];
+    }
+
     if ($rol === "TECNICO" && in_array($entidad, ["clientes", "direcciones", "solicitudes"], true)) {
         return [
             ":scope_ticket_user" => $idUsuario,

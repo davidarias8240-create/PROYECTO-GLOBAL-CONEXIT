@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . "/../config/admin_auth.php";
 require_once __DIR__ . "/../config/form_validation.php";
+require_once __DIR__ . "/../config/customer_history.php";
 require_once __DIR__ . "/../periodos/ciclo_service.php";
 require_once __DIR__ . "/../facturas/factura_service.php";
 
@@ -104,10 +105,7 @@ function filtroClienteEntidad(string $entidad): ?string
             WHERE d.id_direccion = t.id_direccion
               AND d.id_cliente = :cliente_contexto_direccion
         )",
-        "interacciones" => "EXISTS (
-            SELECT 1 FROM ticket tc
-            WHERE tc.id_ticket = t.id_ticket AND tc.id_cliente = :cliente_contexto
-        )",
+        "interacciones" => "t.id_cliente = :cliente_contexto",
         "ordenes" => "EXISTS (
             SELECT 1
             FROM contrato co
@@ -195,6 +193,14 @@ function auditar(PDO $pdo, string $entidad, string $id, string $accion, ?array $
             ? null
             : json_encode($detalle, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)
     ]);
+    registrarHistorialCambioCliente(
+        $pdo,
+        $entidad,
+        $id,
+        $accion,
+        isset($_SESSION["id_usuario"]) ? (int) $_SESSION["id_usuario"] : null,
+        $detalle
+    );
 }
 
 function normalizarValor(array $column, mixed $value): mixed
@@ -393,7 +399,13 @@ function pagoCoincideConSolicitud(array $pago, array $values): bool
     return true;
 }
 
-function validarRelacionesEntidad(PDO $pdo, string $entidad, array $values): void
+function validarRelacionesEntidad(
+    PDO $pdo,
+    string $entidad,
+    array $values,
+    string $rolPanel = "ADMINISTRADOR",
+    int $idUsuarioPanel = 0
+): void
 {
     if ($entidad === "contratos"
         && isset($values["id_cliente"], $values["id_direccion"])) {
@@ -433,6 +445,61 @@ function validarRelacionesEntidad(PDO $pdo, string $entidad, array $values): voi
                 $pdo->rollBack();
             }
             responder(["error" => "La dirección seleccionada no pertenece al cliente del contrato"], 409);
+        }
+    }
+
+    if ($entidad === "interacciones") {
+        $idCliente = filter_var($values["id_cliente"] ?? null, FILTER_VALIDATE_INT);
+        if ($idCliente === false || $idCliente === null || $idCliente < 1) {
+            responder(["error" => "Selecciona un cliente para registrar la interacción"], 400);
+        }
+
+        foreach (["id_ticket" => "tickets", "id_orden" => "ordenes"] as $field => $linkedEntity) {
+            if (empty($values[$field])) {
+                continue;
+            }
+            $table = $linkedEntity === "tickets" ? "ticket" : "orden_servicio";
+            $key = $linkedEntity === "tickets" ? "id_ticket" : "id_orden";
+            $scope = filtroAlcanceAdministrativo($rolPanel, $linkedEntity);
+            $roleFilter = $scope === null ? "" : " AND ({$scope})";
+            $from = $linkedEntity === "tickets"
+                ? "ticket t"
+                : "orden_servicio t INNER JOIN contrato co ON co.id_contrato = t.id_contrato";
+            $clientFilter = $linkedEntity === "tickets"
+                ? "t.id_cliente = :id_cliente"
+                : "co.id_cliente = :id_cliente";
+            $statement = $pdo->prepare(
+                "SELECT 1 FROM {$from}
+                 WHERE t.{$key} = :linked_id AND {$clientFilter}{$roleFilter}
+                 LIMIT 1"
+            );
+            $params = [":linked_id" => $values[$field], ":id_cliente" => $idCliente];
+            if ($scope !== null) {
+                $params = array_merge(
+                    $params,
+                    parametrosAlcanceAdministrativo($rolPanel, $linkedEntity, $idUsuarioPanel)
+                );
+            }
+            $statement->execute($params);
+            if (!$statement->fetchColumn()) {
+                responder(["error" => "El registro vinculado no pertenece al cliente o no está disponible para tu rol"], 409);
+            }
+        }
+
+        $scopeCliente = filtroAlcanceAdministrativo($rolPanel, "clientes");
+        if ($scopeCliente !== null) {
+            $statement = $pdo->prepare(
+                "SELECT 1 FROM cliente t
+                 WHERE t.id_cliente = :id_cliente AND ({$scopeCliente})
+                 LIMIT 1"
+            );
+            $statement->execute(array_merge(
+                [":id_cliente" => $idCliente],
+                parametrosAlcanceAdministrativo($rolPanel, "clientes", $idUsuarioPanel)
+            ));
+            if (!$statement->fetchColumn()) {
+                responder(["error" => "No tienes permiso para registrar actividad de este cliente"], 404);
+            }
         }
     }
 }
@@ -659,6 +726,7 @@ function obtenerOpcionesRelacion(
         "periodo_facturacion" => ["fecha_inicio", "fecha_fin"],
         "factura" => ["numero"],
         "ticket" => ["asunto"],
+        "orden_servicio" => ["id_orden", "tipo", "estado"],
         default => [$columnaClave]
     };
 
@@ -700,6 +768,11 @@ function obtenerOpcionesRelacion(
             periodo_facturacion.fecha_inicio, periodo_facturacion.fecha_fin,
             periodo_facturacion.fecha_vencimiento";
         $fromSql = "periodo_facturacion";
+    } elseif ($tabla === "orden_servicio") {
+        $candidateSql = "orden_servicio.id_orden AS id, orden_servicio.tipo, orden_servicio.estado,
+            orden_servicio.id_contrato, contrato.id_cliente AS cliente_id";
+        $fromSql = "orden_servicio
+            INNER JOIN contrato ON contrato.id_contrato = orden_servicio.id_contrato";
     } else {
         $candidateSql = implode(",", array_map(
             static fn(string $column): string => "`" . str_replace("`", "``", $column) . "`",
@@ -721,7 +794,7 @@ function obtenerOpcionesRelacion(
                 EXISTS (
                     SELECT 1 FROM ticket ts
                     WHERE ts.id_cliente = cliente.id_cliente
-                      AND ts.id_usuario_responsable = :scope_ticket_user
+                      AND (ts.id_usuario_responsable = :scope_ticket_user OR ts.id_usuario_responsable IS NULL)
                       AND NOT EXISTS (
                           SELECT 1 FROM admin_bajas bx
                           WHERE bx.entidad COLLATE utf8mb4_unicode_ci = 'tickets' COLLATE utf8mb4_unicode_ci
@@ -734,7 +807,7 @@ function obtenerOpcionesRelacion(
                     FROM orden_servicio os
                     INNER JOIN contrato cos ON cos.id_contrato = os.id_contrato
                     WHERE cos.id_cliente = cliente.id_cliente
-                      AND os.id_usuario_tecnico = :scope_order_user
+                      AND (os.id_usuario_tecnico = :scope_order_user OR os.id_usuario_tecnico IS NULL)
                       AND NOT EXISTS (
                           SELECT 1 FROM admin_bajas bx
                           WHERE bx.entidad COLLATE utf8mb4_unicode_ci = 'ordenes' COLLATE utf8mb4_unicode_ci
@@ -756,7 +829,7 @@ function obtenerOpcionesRelacion(
                 EXISTS (
                     SELECT 1 FROM ticket ts
                     WHERE ts.id_cliente = direccion.id_cliente
-                      AND ts.id_usuario_responsable = :scope_ticket_user
+                      AND (ts.id_usuario_responsable = :scope_ticket_user OR ts.id_usuario_responsable IS NULL)
                       AND NOT EXISTS (
                           SELECT 1 FROM admin_bajas bx
                           WHERE bx.entidad COLLATE utf8mb4_unicode_ci = 'tickets' COLLATE utf8mb4_unicode_ci
@@ -767,7 +840,7 @@ function obtenerOpcionesRelacion(
                 OR EXISTS (
                     SELECT 1 FROM orden_servicio os
                     WHERE os.id_direccion = direccion.id_direccion
-                      AND os.id_usuario_tecnico = :scope_order_user
+                      AND (os.id_usuario_tecnico = :scope_order_user OR os.id_usuario_tecnico IS NULL)
                       AND NOT EXISTS (
                           SELECT 1 FROM admin_bajas bx
                           WHERE bx.entidad COLLATE utf8mb4_unicode_ci = 'ordenes' COLLATE utf8mb4_unicode_ci
@@ -782,7 +855,7 @@ function obtenerOpcionesRelacion(
             $filters[] = "EXISTS (
                 SELECT 1 FROM orden_servicio os
                 WHERE os.id_contrato = contrato.id_contrato
-                  AND os.id_usuario_tecnico = :scope_order_user
+                  AND (os.id_usuario_tecnico = :scope_order_user OR os.id_usuario_tecnico IS NULL)
                   AND NOT EXISTS (
                       SELECT 1 FROM admin_bajas bx
                       WHERE bx.entidad COLLATE utf8mb4_unicode_ci = 'ordenes' COLLATE utf8mb4_unicode_ci
@@ -792,8 +865,11 @@ function obtenerOpcionesRelacion(
             )";
             $params[":scope_order_user"] = $idUsuarioPanel;
         } elseif ($tabla === "ticket") {
-            $filters[] = "ticket.id_usuario_responsable = :scope_ticket_user";
+            $filters[] = "(ticket.id_usuario_responsable = :scope_ticket_user OR ticket.id_usuario_responsable IS NULL)";
             $params[":scope_ticket_user"] = $idUsuarioPanel;
+        } elseif ($tabla === "orden_servicio") {
+            $filters[] = "(orden_servicio.id_usuario_tecnico = :scope_order_user OR orden_servicio.id_usuario_tecnico IS NULL)";
+            $params[":scope_order_user"] = $idUsuarioPanel;
         }
     } elseif ($rolPanel === "ASESOR_COMERCIAL" && $tabla === "ticket") {
         $filters[] = "(ticket.id_usuario_responsable = :scope_ticket_user OR ticket.id_usuario_responsable IS NULL)";
@@ -902,6 +978,7 @@ function obtenerOpcionesRelacion(
                 "direccion" => "direcciones",
                 "contrato" => "contratos",
                 "ticket" => "tickets",
+                "orden_servicio" => "ordenes",
                 "factura" => "facturas",
                 default => null
             };
@@ -1194,6 +1271,9 @@ try {
                 );
             }
         }
+        if ($tabla === "interaccion") {
+            $values["id_usuario"] = $idUsuarioPanel;
+        }
         if ($tabla === "ticket" && $rolPanel === "ASESOR_COMERCIAL") {
             $values["id_usuario_responsable"] = $idUsuarioPanel;
         }
@@ -1209,7 +1289,7 @@ try {
         }
         validarFechaCreacion($entidad, $values);
         validarRestriccionesEntidad($entidad, $values);
-        validarRelacionesEntidad($pdo, $entidad, $values);
+        validarRelacionesEntidad($pdo, $entidad, $values, $rolPanel, $idUsuarioPanel);
         if ($tabla === "pago") {
             $valorPago = $values["valor"] ?? null;
             if (!montoMonetarioValido($valorPago)) {
@@ -1527,12 +1607,16 @@ try {
         }
         $gestionTicket = $tabla === "ticket" && ($data["gestion_ticket"] ?? false) === true;
         $observacionTicket = "";
+        $observacionOrden = "";
         if ($tabla === "ticket" && $gestionTicket) {
             $observacion = $data["observacion_gestion"] ?? "";
             if (!is_string($observacion) || mb_strlen($observacion) > 5000) {
                 responder(["error" => "La observación debe tener hasta 5000 caracteres"], 400);
             }
             $observacionTicket = trim($observacion);
+            if ($observacionTicket === "") {
+                responder(["error" => "Describe la gestión para guardarla en el historial del ticket"], 400);
+            }
             if (array_diff(array_keys($input), ["estado"])) {
                 responder(["error" => "La gestión del ticket solo puede actualizar su estado"], 400);
             }
@@ -1541,6 +1625,16 @@ try {
             }
             if (!is_string($input["estado"])) {
                 responder(["error" => "El estado seleccionado no es válido"], 400);
+            }
+        }
+        if ($tabla === "orden_servicio") {
+            $observacion = $data["observacion_gestion"] ?? "";
+            if (!is_string($observacion) || mb_strlen($observacion) > 5000) {
+                responder(["error" => "La observación debe tener hasta 5000 caracteres"], 400);
+            }
+            $observacionOrden = trim($observacion);
+            if ($observacionOrden === "") {
+                responder(["error" => "Describe el cambio realizado para guardarlo en el historial de la orden"], 400);
             }
         }
         if ($tabla === "rol" && ($input["estado"] ?? null) === "INACTIVO") {
@@ -1671,7 +1765,7 @@ try {
         $stmt = $pdo->prepare("UPDATE `{$tabla}` SET {$assignments} WHERE `{$clave}` = :record_id");
         $pdo->beginTransaction();
         $paymentInvoiceIds = [];
-        if (in_array($tabla, ["plan", "contrato", "periodo_facturacion", "factura", "orden_servicio", "pago", "ticket"], true)) {
+        if (in_array($tabla, ["plan", "contrato", "periodo_facturacion", "factura", "orden_servicio", "pago", "ticket", "interaccion"], true)) {
             $currentScope = filtroAlcanceAdministrativo($rolPanel, $entidad);
             $currentRoleFilter = $currentScope === null ? "" : " AND ({$currentScope})";
             $currentStmt = $pdo->prepare(
@@ -1687,10 +1781,21 @@ try {
                 responder(["error" => "No se encontró el registro activo"], 404);
             }
             $effectiveValues = array_merge($currentRecord, $values);
-            validarFechaCreacion($entidad, $values);
+            $dateValues = $values;
+            if ($tabla === "orden_servicio"
+                && isset($values["fecha_programada"], $currentRecord["fecha_programada"])
+                && substr((string) $values["fecha_programada"], 0, 16)
+                    === substr((string) $currentRecord["fecha_programada"], 0, 16)
+                && !(
+                    in_array($effectiveValues["estado"] ?? "", ["PROGRAMADA", "REPROGRAMADA"], true)
+                    && ($effectiveValues["estado"] ?? "") !== $currentRecord["estado"]
+                )) {
+                unset($dateValues["fecha_programada"]);
+            }
+            validarFechaCreacion($entidad, $dateValues);
             validarRestriccionesEntidad($entidad, $effectiveValues);
-            if (in_array($tabla, ["contrato", "orden_servicio"], true)) {
-                validarRelacionesEntidad($pdo, $entidad, $effectiveValues);
+            if (in_array($tabla, ["contrato", "orden_servicio", "interaccion"], true)) {
+                validarRelacionesEntidad($pdo, $entidad, $effectiveValues, $rolPanel, $idUsuarioPanel);
             }
             if ($tabla === "factura") {
                 $contractIds = array_unique([
@@ -1778,27 +1883,32 @@ try {
                     responder(["error" => "Cambia el estado o agrega una observación de gestión"], 400);
                 }
             }
-            if ($tabla === "orden_servicio" && $rolPanel === "TECNICO") {
+            if ($tabla === "orden_servicio") {
                 $estadoAnteriorOrden = (string) $currentRecord["estado"];
                 $estadoNuevoOrden = (string) ($effectiveValues["estado"] ?? $estadoAnteriorOrden);
-                if ($estadoAnteriorOrden === $estadoNuevoOrden
+                if ($rolPanel === "TECNICO"
+                    && $estadoAnteriorOrden === $estadoNuevoOrden
                     && in_array($estadoAnteriorOrden, ["CERRADA", "CANCELADA"], true)) {
                     $pdo->rollBack();
                     responder(["error" => "No se puede modificar una orden cerrada o cancelada"], 409);
                 }
-                if ($estadoAnteriorOrden !== $estadoNuevoOrden) {
+                if ($rolPanel === "TECNICO" && $estadoAnteriorOrden !== $estadoNuevoOrden) {
                     if (!transicionOrdenPermitida($estadoAnteriorOrden, $estadoNuevoOrden)) {
                         $pdo->rollBack();
                         responder(["error" => "La transición de estado de la orden no está permitida"], 409);
                     }
-                    if ($estadoNuevoOrden === "PROGRAMADA" && empty($currentRecord["fecha_programada"])) {
+                    if ($estadoNuevoOrden === "PROGRAMADA"
+                        && (empty($effectiveValues["fecha_programada"])
+                            || empty($effectiveValues["franja_atencion"]))) {
                         $pdo->rollBack();
-                        responder(["error" => "La orden debe tener una fecha programada antes de asignar ese estado"], 409);
+                        responder(["error" => "Indica fecha y franja de atención antes de programar la orden"], 409);
                     }
                     if ($estadoNuevoOrden === "REPROGRAMADA"
-                        && trim((string) ($effectiveValues["motivo_reprogramacion"] ?? "")) === "") {
+                        && (trim((string) ($effectiveValues["motivo_reprogramacion"] ?? "")) === ""
+                            || empty($effectiveValues["fecha_programada"])
+                            || empty($effectiveValues["franja_atencion"]))) {
                         $pdo->rollBack();
-                        responder(["error" => "Indica el motivo de la reprogramación"], 400);
+                        responder(["error" => "Indica el motivo, la nueva fecha y la franja de reprogramación"], 400);
                     }
                     if ($estadoNuevoOrden === "CERRADA"
                         && trim((string) ($effectiveValues["resultado"] ?? "")) === "") {
@@ -1848,19 +1958,23 @@ try {
 
             $interaccionStmt = $pdo->prepare(
                 "INSERT INTO interaccion (
-                    id_ticket, id_usuario, canal, razon, descripcion, accion_pendiente
+                    id_cliente, id_ticket, id_usuario, canal, razon, descripcion, accion_pendiente
                  ) VALUES (
-                    :id_ticket, :id_usuario, 'OTRO', :razon, :descripcion, :accion_pendiente
+                    :id_cliente, :id_ticket, :id_usuario, 'OTRO', :razon, :descripcion, :accion_pendiente
                  )"
             );
+            $descripcionInteraccion = $observacionTicket;
+            if ($cambioEstadoTicket) {
+                $descripcionInteraccion = "Estado: {$estadoAnteriorTicket} → {$estadoNuevoTicket}. "
+                    . $descripcionInteraccion;
+            }
             $interaccionStmt->execute([
+                ":id_cliente" => $currentRecord["id_cliente"],
                 ":id_ticket" => $id,
                 ":id_usuario" => $_SESSION["id_usuario"],
                 ":razon" => $cambioEstadoTicket ? "CAMBIO_ESTADO_TICKET" : "SEGUIMIENTO_TICKET",
-                ":descripcion" => $observacionTicket,
-                ":accion_pendiente" => $cambioEstadoTicket
-                    ? "ESTADO|{$estadoAnteriorTicket}|{$estadoNuevoTicket}"
-                    : null,
+                ":descripcion" => $descripcionInteraccion,
+                ":accion_pendiente" => null,
             ]);
 
             if ($cambioEstadoTicket) {
@@ -1905,6 +2019,11 @@ try {
             $detalleAuditoria["estado_anterior"] = $estadoAnteriorTicket;
             $detalleAuditoria["estado_nuevo"] = $estadoNuevoTicket;
             $detalleAuditoria["observacion_gestion"] = $observacionTicket;
+        }
+        if ($tabla === "orden_servicio") {
+            $detalleAuditoria["estado_anterior"] = $estadoAnteriorOrden;
+            $detalleAuditoria["estado_nuevo"] = $estadoNuevoOrden;
+            $detalleAuditoria["observacion_gestion"] = $observacionOrden;
         }
         auditar($pdo, $tabla, $id, "EDITAR", $detalleAuditoria);
         $pdo->commit();
