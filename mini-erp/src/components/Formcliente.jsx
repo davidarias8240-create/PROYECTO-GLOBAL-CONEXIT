@@ -115,7 +115,6 @@ function Formcliente({ onClose }) {
                         {isSubmitting ? "Validando..." : "Ingresar al Portal"}
                     </button>
                 </form>
-                <p className="client-login-register">¿No tienes una cuenta? <button type="button">Crear cuenta nueva</button></p>
             </section>
         </div>
     );
