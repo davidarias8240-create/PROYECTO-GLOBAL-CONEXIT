@@ -10,6 +10,7 @@ import ThemeToggle from "../components/ThemeToggle";
 import VariableProximity from "../components/VariableProximity";
 import useTheme from "../hooks/useTheme";
 import { obtenerPlanesPublicos, obtenerTotalClientesActivos } from "../services/api";
+import { showInfoAlert } from "../utils/alerts";
 
 function AnimatedStat({ value, prefix = "", suffix = "", decimals = 0 }) {
 	const [count, setCount] = useState(() =>
@@ -488,8 +489,13 @@ function Home() {
 				.footer a:hover { color:var(--gold); transform:translateX(4px); }
 				.footer-logo { width:130px; filter:brightness(0) invert(1); margin-bottom:25px; }
 				.footer h3 { color:white; font-size:16px; margin:8px 0 25px; }
-				.footer p, .footer a { color:#e0d9d2; line-height:1.6; font-size:16px; text-decoration:none; display:block; margin:0 0 13px; }
+				.footer p, .footer a, .footer button { color:#e0d9d2; line-height:1.6; font-size:16px; text-decoration:none; display:block; margin:0 0 13px; }
+				.footer button { border:0; padding:0; background:transparent; text-align:left; cursor:pointer; font-family:inherit; }
 				.footer-bottom { border-top:1px solid #32312f; margin-top:55px; padding-top:24px; display:flex; justify-content:space-between; gap:20px; color:#d0c8bf; font-size:15px; }
+				.footer-bottom button { display:inline; margin:0; font-size:inherit; }
+				.footer-bottom button:hover { color:var(--gold); }
+				.footer-bottom button:focus-visible, .footer a:focus-visible, .footer button:focus-visible { outline:2px solid var(--gold); outline-offset:4px; }
+				html { scroll-behavior:smooth; }
 				.whatsapp { position:fixed; z-index:8; right:24px; bottom:20px; width:54px; height:54px; display:grid; place-items:center; border-radius:var(--star-border-radius, 12px); background:linear-gradient(180deg, #25d366 0%, #1ebf5c 100%); color:white; box-shadow:0 8px 22px rgba(37, 211, 102, 0.45); text-decoration:none; transition:transform .2s ease, box-shadow .2s ease; }
 				.whatsapp:hover { transform:translateY(-2px); box-shadow:0 10px 28px rgba(37, 211, 102, 0.55); }
 				.whatsapp svg { display:block; width:32px; height:32px; }
@@ -622,14 +628,50 @@ function Home() {
 				<section className="section portal-section" id="portal"><div className="section-heading"><span className="eyebrow">Portal de Clientes</span><h2 className="section-title">Gestiona tu servicio<br /><span className="accent">desde donde estés</span></h2><p className="section-subtitle">Control total de tu plan, facturas y soporte, en un solo lugar, disponible 24/7.</p></div><div className="portal-cards">{portalItems.map(([icon, title, text]) => <StarBorder className="portal-card" key={title} type="button" onClick={() => setShowClientLogin(true)} theme={theme} color="#ef7410" trailColor="#ffb84d" duration={6} thickness={1.4} radius={14} glow={0.4}><span className="portal-icon" aria-hidden="true">{icon}</span><span className="portal-card-title">{title}</span><span className="portal-card-copy">{text}</span></StarBorder>)}</div></section>
 			</main>
 
-			<footer className="footer" id="soporte"><div className="footer-grid"><div><img className="footer-logo" src={logo} alt="Global Conexit" /><p>Conectando vidas con fibra óptica de última generación. Velocidad, estabilidad y confianza en cada megabyte.</p></div><div><h3>Servicios</h3><a href="#planes">Planes de Internet</a><a href="#soporte">Internet Empresarial</a><a href="#soporte">Soporte Técnico</a></div><div><h3>Empresa</h3><a href="#portal">Quiénes somos</a><a href="#portal">Nuestro equipo</a><a href="#portal">Trabaja con nosotros</a><a href="#portal">Noticias</a></div><div><h3>Contacto</h3><p>☎ +57 305-915-7061<br />Atención 8:00 a.m - 5:00 p.m</p><p>✉ soporte@globalconexit.com<br />Soporte técnico</p><p>⌖ Cra. 15 #93-75, Argelia Ant</p></div></div><div className="footer-bottom"><span>© 2026 Global Conexit S.A.S. NIT 900.123.456-7. Todos los derechos reservados.</span><span>Política de privacidad - Términos de uso - Cookies</span></div></footer>
+			<footer className="footer" id="soporte">
+				<div className="footer-grid">
+					<div>
+						<a href="#inicio" aria-label="Volver al inicio"><img className="footer-logo" src={logo} alt="Global Conexit" /></a>
+						<p>Conectando vidas con fibra óptica de última generación. Velocidad, estabilidad y confianza en cada megabyte.</p>
+					</div>
+					<div>
+						<h3>Servicios</h3>
+						<a href="#planes">Planes de Internet</a>
+						<a href="https://wa.me/573249476733?text=Hola%2C%20quiero%20informaci%C3%B3n%20sobre%20Internet%20Empresarial" target="_blank" rel="noreferrer">Internet Empresarial</a>
+						<a href="https://wa.me/573249476733?text=Hola%2C%20necesito%20soporte%20t%C3%A9cnico" target="_blank" rel="noreferrer">Soporte Técnico</a>
+					</div>
+					<div>
+						<h3>Empresa</h3>
+						<a href="#portal" aria-label="Ir a la sección del portal de clientes">Quiénes somos</a>
+						<button type="button" aria-label="Ver información de nuestro equipo" onClick={() => showInfoAlert("Nuestro equipo", "El equipo de Global Conexit trabaja para brindarte una conexión estable y atención cercana.")}>Nuestro equipo</button>
+						<a href="mailto:soporte@globalconexit.com?subject=Solicitud%20de%20trabajo">Trabaja con nosotros</a>
+						<button type="button" aria-label="Ver noticias de Global Conexit" onClick={() => showInfoAlert("Noticias", "Pronto compartiremos novedades, mejoras de cobertura y comunicados importantes.")}>Noticias</button>
+					</div>
+					<div>
+						<h3>Contacto</h3>
+						<p><a href="tel:+573059157061">☎ +57 305-915-7061</a>Atención 8:00 a.m - 5:00 p.m</p>
+						<p><a href="mailto:soporte@globalconexit.com">✉ soporte@globalconexit.com</a>Soporte técnico</p>
+						<p><a href="https://maps.google.com/?q=Cra.%2015%20%2393-75%2C%20Argelia%20Ant" target="_blank" rel="noreferrer">⌖ Cra. 15 #93-75, Argelia Ant</a></p>
+					</div>
+				</div>
+				<div className="footer-bottom">
+					<span>© 2026 Global Conexit S.A.S. NIT 900.123.456-7. Todos los derechos reservados.</span>
+					<span>
+						<button type="button" aria-label="Leer política de privacidad" onClick={() => showInfoAlert("Política de privacidad", "Tus datos se usan únicamente para gestionar solicitudes, contratos y atención al cliente.")}>Política de privacidad</button>
+						{" - "}
+						<button type="button" aria-label="Leer términos de uso" onClick={() => showInfoAlert("Términos de uso", "El uso del portal implica el cumplimiento de las condiciones del servicio contratado.")}>Términos de uso</button>
+						{" - "}
+						<button type="button" aria-label="Leer información de cookies" onClick={() => showInfoAlert("Cookies", "Este sitio utiliza tecnologías básicas para recordar preferencias y mejorar tu experiencia.")}>Cookies</button>
+					</span>
+				</div>
+			</footer>
 			<nav className="landing-bottom-nav" aria-label="Navegación principal">
 				<a href="#inicio"><i className="bi bi-house-door-fill" aria-hidden="true" /><span>Inicio</span></a>
 				<a href="#planes"><i className="bi bi-wifi" aria-hidden="true" /><span>Planes</span></a>
 				<a href="#portal"><i className="bi bi-people-fill" aria-hidden="true" /><span>Nosotros</span></a>
 				<a href="#soporte"><i className="bi bi-headset" aria-hidden="true" /><span>Soporte</span></a>
 			</nav>
-			<StarBorder as="a" className="whatsapp" href="https://wa.me/573249476733" aria-label="Contactar por WhatsApp" target="_blank" rel="noreferrer" theme={theme} color="#eafff1" trailColor="#ffffff" duration={6} thickness={1.2} radius={12} glow={0.45}>
+			<StarBorder as="a" className="whatsapp" href="https://wa.me/573249476733?text=Hola%2C%20necesito%20informaci%C3%B3n%20sobre%20los%20servicios%20de%20Global%20Conexit" aria-label="Contactar por WhatsApp" title="Abrir chat de WhatsApp" target="_blank" rel="noreferrer" theme={theme} color="#eafff1" trailColor="#ffffff" duration={6} thickness={1.2} radius={12} glow={0.45}>
 				<svg viewBox="0 0 448 512" aria-hidden="true" focusable="false">
 					<path fill="currentColor" d="M380.9 97.1C339 55.1 283.2 32 223.9 32 101.5 32 1.9 131.5 1.9 254c0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.4 0 222-99.6 222-222 0-59.3-23.1-115.1-65-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.4-28.2-98.3 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1 34.8 34.9 56.2 81.2 56.1 130.5 0 101.8-84.1 184.7-186.6 184.7zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18s-8.8-2.8-12.5 2.8-14.3 18-17.6 21.7-6.5 4.2-12 1.4c-32.7-16.3-54.1-29.1-75.5-65.9-5.7-9.8 5.7-9.1 16.3-30.4 1.8-3.7.9-6.9-.5-9.7s-12.5-30.1-17.1-41.2c-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2s-9.7 1.4-14.8 6.9c-5.1 5.6-19.4 19-19.4 46.3s19.9 53.7 22.6 57.4c2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4 4.6-13 4.6-24.1 3.2-26.4s-5.1-3.7-10.6-6.5z"/>
 				</svg>

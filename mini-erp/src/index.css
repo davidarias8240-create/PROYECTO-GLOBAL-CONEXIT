@@ -273,6 +273,12 @@ textarea {
   font-weight: 700;
 }
 
+.password-recovery-link {
+  width: fit-content;
+  margin: 18px 0 0 auto;
+  text-align: right;
+}
+
 .password-recovery-card .admin-login-heading {
   margin-bottom: 24px;
 }
@@ -1894,8 +1900,6 @@ main > * {
   .client-login-card input,
   .client-login-card select,
   .client-login-forgot,
-  .client-login-register,
-  .client-login-register button,
   .client-login-submit,
   .client-portal,
   .client-portal .client-sidebar,
@@ -2028,8 +2032,6 @@ main > * {
 .client-login-submit:active { transform: scale(0.99); }
 .client-login-submit:disabled { color: #f8f2eb; background: #8d5427; cursor: wait; }
 .client-login-forgot { display: block; margin: 28px 0 0 auto; border: 0; color: var(--client-orange); background: transparent; font: inherit; font-size: 14px; cursor: pointer; }
-.client-login-register { margin: 28px 0 0 !important; color: #a19383; font-size: 14px !important; }
-.client-login-register button { padding: 0; border: 0; color: var(--client-orange); background: transparent; font: inherit; font-weight: 800; cursor: pointer; }
 .client-login-error { margin: 12px 0 0; color: #c4472c; font-size: 12px; }
 
 @media (max-width: 600px) {
@@ -2047,7 +2049,6 @@ main > * {
   .client-login-card input, .client-login-card select { height: 45px; font-size: 14px; }
   .client-login-forgot { margin-top: 12px; font-size: 13px; }
   .client-login-submit { height: 48px; margin-top: 14px; }
-  .client-login-register { margin-top: 14px !important; font-size: 13px !important; }
 }
 
 .client-login-overlay {
@@ -2111,13 +2112,8 @@ main > * {
   color: #c0b9b2;
 }
 
-:root[data-theme="dark"] .client-login-forgot,
-:root[data-theme="dark"] .client-login-register button {
+:root[data-theme="dark"] .client-login-forgot {
   color: #ff9a42;
-}
-
-:root[data-theme="dark"] .client-login-register {
-  color: #c0b9b2;
 }
 
 :root[data-theme="dark"] .client-login-error { color: #ff9a9f; }
@@ -2137,9 +2133,7 @@ main > * {
 .client-login-card label,
 .client-login-card input,
 .client-login-card select,
-.client-login-forgot,
-.client-login-register,
-.client-login-register button { transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease; }
+.client-login-forgot { transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease; }
 
 .client-login-card input:-webkit-autofill,
 .client-login-card input:-webkit-autofill:hover,
