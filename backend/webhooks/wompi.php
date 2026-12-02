@@ -1,6 +1,7 @@
 <?php
 require_once "../config/database.php";
 require_once "../config/wompi.php";
+require_once __DIR__ . "/../config/customer_history.php";
 
 function responderWebhookWompi(int $codigo = 200): void
 {
@@ -222,6 +223,13 @@ try {
     if ($actualizarIntento->rowCount() !== 1) {
         throw new RuntimeException("No se pudo marcar el intento Wompi como procesado");
     }
+
+    registrarHistorialCambioCliente($pdo, "pago", (string) $idPago, "PAGO_REGISTRADO", null, [
+        "id_factura" => $factura["id_factura"],
+        "valor" => $valor,
+        "medio" => $medio,
+        "referencia" => $intento["referencia"],
+    ]);
 
     $pdo->commit();
     responderWebhookWompi();

@@ -687,8 +687,10 @@ CREATE TABLE ticket (
 
 CREATE TABLE interaccion (
     id_interaccion INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    id_ticket INT UNSIGNED NOT NULL,
-    id_usuario INT UNSIGNED NOT NULL,
+    id_cliente INT UNSIGNED NOT NULL,
+    id_ticket INT UNSIGNED NULL,
+    id_orden INT UNSIGNED NULL,
+    id_usuario INT UNSIGNED NULL,
     fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     canal ENUM(
         'TELEFONO',
@@ -702,17 +704,23 @@ CREATE TABLE interaccion (
     descripcion TEXT NOT NULL,
     accion_pendiente VARCHAR(255),
 
+    CONSTRAINT fk_interaccion_cliente
+        FOREIGN KEY (id_cliente)
+        REFERENCES cliente(id_cliente)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+
     CONSTRAINT fk_interaccion_ticket
         FOREIGN KEY (id_ticket)
         REFERENCES ticket(id_ticket)
         ON UPDATE CASCADE
-        ON DELETE RESTRICT,
+        ON DELETE SET NULL,
 
     CONSTRAINT fk_interaccion_usuario
         FOREIGN KEY (id_usuario)
         REFERENCES usuario(id_usuario)
         ON UPDATE CASCADE
-        ON DELETE RESTRICT
+        ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 
@@ -778,6 +786,13 @@ CREATE TABLE orden_servicio (
             OR fecha_cierre >= fecha_creacion
         )
 ) ENGINE=InnoDB;
+
+ALTER TABLE interaccion
+    ADD CONSTRAINT fk_interaccion_orden
+        FOREIGN KEY (id_orden)
+        REFERENCES orden_servicio(id_orden)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL;
 
 
 -- ============================================================

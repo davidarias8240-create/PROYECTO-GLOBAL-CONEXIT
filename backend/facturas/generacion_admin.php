@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . "/../config/admin_auth.php";
+require_once __DIR__ . "/../config/customer_history.php";
 require_once __DIR__ . "/../periodos/ciclo_service.php";
 require_once __DIR__ . "/factura_service.php";
 
@@ -514,6 +515,11 @@ try {
                     "dias_facturados" => $servicio["dias_facturados"],
                     "total" => $servicio["total"],
                 ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE),
+            ]);
+            registrarHistorialCambioCliente($pdo, "factura", $idFactura, "GENERAR_ADMIN", (int) $usuario["id_usuario"], [
+                "numero" => $numero,
+                "total" => $servicio["total"],
+                "fecha_vencimiento" => $entrada["fecha_vencimiento"],
             ]);
             $pdo->commit();
             $resultado["creadas"][] = [

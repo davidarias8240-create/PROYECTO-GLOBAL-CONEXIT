@@ -68,6 +68,16 @@ Para automatizarlo en Windows, crea una tarea diaria en el Programador de tareas
 
 La tarea no se registra automáticamente. Antes de habilitarla, revisa la simulación y confirma el ciclo activo. El proceso puede repetirse con seguridad: bloquea el contrato durante la generación y no factura días ya facturados.
 
+## Permisos de técnicos e historial del cliente
+
+En bases existentes, aplica una sola vez la migración antes de desplegar estos cambios:
+
+```powershell
+Get-Content -Raw .\mini-erp\Database\migracion_historial_interacciones_cliente.sql | & C:\xampp\mysql\bin\mysql.exe -u root -p global_conexit
+```
+
+La migración conserva las interacciones actuales, las vincula con el cliente del ticket y permite registrar historial de cliente sin ticket. Asesores comerciales pueden crear órdenes de servicio; técnicos pueden consultar órdenes asignadas o sin asignar y avanzar sus estados siguiendo las validaciones de agenda y resultado. Los cambios de clientes, servicios, soporte y facturación se agregan al historial del cliente; las gestiones de órdenes y tickets requieren una observación.
+
 ## Idempotencia de pagos
 
 Los pagos nuevos usan una clave de idempotencia para evitar duplicados si se reenvía la misma solicitud. En instalaciones existentes, aplica una sola vez la migración antes de registrar pagos desde el panel:

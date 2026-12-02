@@ -165,7 +165,7 @@ if ($rolPanel === "TECNICO") {
         "SELECT t.*
          FROM ticket t
          WHERE t.id_cliente = :id_cliente
-           AND t.id_usuario_responsable = :id_usuario_responsable
+           AND (t.id_usuario_responsable = :id_usuario_responsable OR t.id_usuario_responsable IS NULL)
            AND NOT EXISTS (
                SELECT 1 FROM admin_bajas b
                WHERE b.entidad COLLATE utf8mb4_unicode_ci = 'tickets' COLLATE utf8mb4_unicode_ci
@@ -179,29 +179,25 @@ if ($rolPanel === "TECNICO") {
     ]);
     $tickets = $ticketsStmt->fetchAll();
 
+    $interactionScope = filtroAlcanceAdministrativo($rolPanel, "interacciones");
+    $interactionScopeSql = $interactionScope === null ? "" : " AND ({$interactionScope})";
     $interaccionesStmt = $pdo->prepare(
-        "SELECT i.*, t.id_cliente, t.asunto, u.correo AS responsable_correo
-         FROM interaccion i
-         INNER JOIN ticket t ON t.id_ticket = i.id_ticket
-         LEFT JOIN usuario u ON u.id_usuario = i.id_usuario
-         WHERE t.id_cliente = :id_cliente
-           AND t.id_usuario_responsable = :id_usuario_responsable
+        "SELECT t.*, tk.asunto AS ticket_asunto, u.correo AS responsable_correo
+         FROM interaccion t
+         LEFT JOIN ticket tk ON tk.id_ticket = t.id_ticket
+         LEFT JOIN usuario u ON u.id_usuario = t.id_usuario
+         WHERE t.id_cliente = :id_cliente{$interactionScopeSql}
            AND NOT EXISTS (
                SELECT 1 FROM admin_bajas b
                WHERE b.entidad COLLATE utf8mb4_unicode_ci = 'interacciones' COLLATE utf8mb4_unicode_ci
-                 AND b.id_registro COLLATE utf8mb4_unicode_ci = CAST(i.id_interaccion AS CHAR) COLLATE utf8mb4_unicode_ci
+                 AND b.id_registro COLLATE utf8mb4_unicode_ci = CAST(t.id_interaccion AS CHAR) COLLATE utf8mb4_unicode_ci
            )
-           AND NOT EXISTS (
-               SELECT 1 FROM admin_bajas b
-               WHERE b.entidad COLLATE utf8mb4_unicode_ci = 'tickets' COLLATE utf8mb4_unicode_ci
-                 AND b.id_registro COLLATE utf8mb4_unicode_ci = CAST(t.id_ticket AS CHAR) COLLATE utf8mb4_unicode_ci
-           )
-         ORDER BY i.fecha DESC"
+         ORDER BY t.fecha DESC"
     );
-    $interaccionesStmt->execute([
-        ":id_cliente" => $idCliente,
-        ":id_usuario_responsable" => $idUsuarioPanel,
-    ]);
+    $interaccionesStmt->execute(array_merge(
+        [":id_cliente" => $idCliente],
+        parametrosAlcanceAdministrativo($rolPanel, "interacciones", $idUsuarioPanel)
+    ));
     $interacciones = $interaccionesStmt->fetchAll();
 
     $ordenesStmt = $pdo->prepare(
@@ -211,7 +207,7 @@ if ($rolPanel === "TECNICO") {
          FROM orden_servicio os
          INNER JOIN contrato co ON co.id_contrato = os.id_contrato
          WHERE co.id_cliente = :id_cliente
-           AND os.id_usuario_tecnico = :id_usuario_tecnico
+           AND (os.id_usuario_tecnico = :id_usuario_tecnico OR os.id_usuario_tecnico IS NULL)
            AND NOT EXISTS (
                SELECT 1 FROM admin_bajas b
                WHERE b.entidad COLLATE utf8mb4_unicode_ci = 'ordenes' COLLATE utf8mb4_unicode_ci
@@ -317,33 +313,25 @@ $ticketStmt = $pdo->prepare(
 $ticketStmt->execute($ticketParams);
 $tickets = $ticketStmt->fetchAll();
 
-$interactionScope = $rolPanel === "ASESOR_COMERCIAL"
-    ? "AND (t.id_usuario_responsable = :id_usuario_responsable OR t.id_usuario_responsable IS NULL)"
-    : "";
-$interactionParams = [":id_cliente" => $idCliente];
-if ($rolPanel === "ASESOR_COMERCIAL") {
-    $interactionParams[":id_usuario_responsable"] = $idUsuarioPanel;
-}
+$interactionScope = filtroAlcanceAdministrativo($rolPanel, "interacciones");
+$interactionScopeSql = $interactionScope === null ? "" : " AND ({$interactionScope})";
 $interaccionesStmt = $pdo->prepare(
-    "SELECT i.*, t.id_cliente, t.asunto, u.correo AS responsable_correo
-     FROM interaccion i
-     INNER JOIN ticket t ON t.id_ticket = i.id_ticket
-     LEFT JOIN usuario u ON u.id_usuario = i.id_usuario
-     WHERE t.id_cliente = :id_cliente
-       {$interactionScope}
+    "SELECT t.*, tk.asunto AS ticket_asunto, u.correo AS responsable_correo
+     FROM interaccion t
+     LEFT JOIN ticket tk ON tk.id_ticket = t.id_ticket
+     LEFT JOIN usuario u ON u.id_usuario = t.id_usuario
+     WHERE t.id_cliente = :id_cliente{$interactionScopeSql}
        AND NOT EXISTS (
            SELECT 1 FROM admin_bajas b
            WHERE b.entidad COLLATE utf8mb4_unicode_ci = 'interacciones' COLLATE utf8mb4_unicode_ci
-             AND b.id_registro COLLATE utf8mb4_unicode_ci = CAST(i.id_interaccion AS CHAR) COLLATE utf8mb4_unicode_ci
+             AND b.id_registro COLLATE utf8mb4_unicode_ci = CAST(t.id_interaccion AS CHAR) COLLATE utf8mb4_unicode_ci
        )
-       AND NOT EXISTS (
-           SELECT 1 FROM admin_bajas b
-           WHERE b.entidad COLLATE utf8mb4_unicode_ci = 'tickets' COLLATE utf8mb4_unicode_ci
-             AND b.id_registro COLLATE utf8mb4_unicode_ci = CAST(t.id_ticket AS CHAR) COLLATE utf8mb4_unicode_ci
-       )
-     ORDER BY i.fecha DESC"
+     ORDER BY t.fecha DESC"
 );
-$interaccionesStmt->execute($interactionParams);
+$interaccionesStmt->execute(array_merge(
+    [":id_cliente" => $idCliente],
+    parametrosAlcanceAdministrativo($rolPanel, "interacciones", $idUsuarioPanel)
+));
 $interacciones = $interaccionesStmt->fetchAll();
 
 $notificacionesStmt = $pdo->prepare(

@@ -1,6 +1,7 @@
 <?php
 require_once "../config/database.php";
 require_once "../config/session.php";
+require_once "../config/customer_history.php";
 
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     http_response_code(405);
@@ -87,6 +88,11 @@ try {
         ":prioridad" => $prioridad
     ]);
     $idTicket = (int) $pdo->lastInsertId();
+    registrarHistorialCambioCliente($pdo, "ticket", (string) $idTicket, "CREAR", (int) $_SESSION["id_usuario"], [
+        "asunto" => $asunto,
+        "prioridad" => $prioridad,
+        "descripcion" => $descripcion,
+    ]);
 
     $notificacionStmt = $pdo->prepare(
         "INSERT INTO notificacion (id_usuario, asunto, mensaje, canal)
