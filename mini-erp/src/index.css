@@ -2019,7 +2019,7 @@ main > * {
   border: 0;
   place-items: center;
   border-radius: 15px;
-  color: #211e1b;
+  color: #fff;
   background: #ef7410;
   font: inherit;
   font-size: 16px;
@@ -2028,10 +2028,10 @@ main > * {
   transition: color 0.2s ease, background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.client-login-submit:hover { color: #211e1b; background: #ff9a42; box-shadow: 0 8px 20px rgba(239, 116, 16, 0.2); transform: translateY(-1px); }
+.client-login-submit:hover { color: #fff; background: #ff9a42; box-shadow: 0 8px 20px rgba(239, 116, 16, 0.2); transform: translateY(-1px); }
 .client-login-submit:active { transform: scale(0.99); }
 .client-login-submit:disabled { color: #f8f2eb; background: #8d5427; cursor: wait; }
-.client-login-forgot { display: block; margin: 28px 0 0 auto; border: 0; color: var(--client-orange); background: transparent; font: inherit; font-size: 14px; cursor: pointer; }
+.client-login-forgot { display: block; margin: 12px -4px 0 auto; border: 0; color: var(--client-orange); background: transparent; font: inherit; font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .client-login-error { margin: 12px 0 0; color: #c4472c; font-size: 12px; }
 
 @media (max-width: 600px) {
@@ -2047,7 +2047,7 @@ main > * {
   .client-login-card > p { margin: 5px 0 17px; }
   .client-login-card label { margin: 10px 0 5px; font-size: 12px; }
   .client-login-card input, .client-login-card select { height: 45px; font-size: 14px; }
-  .client-login-forgot { margin-top: 12px; font-size: 13px; }
+  .client-login-forgot { margin-top: 9px; font-size: 14px; }
   .client-login-submit { height: 48px; margin-top: 14px; }
 }
 
@@ -2119,11 +2119,11 @@ main > * {
 :root[data-theme="dark"] .client-login-error { color: #ff9a9f; }
 
 :root[data-theme="dark"] .client-login-submit {
-  color: #191c1e;
+  color: #fff;
   background: #ef7410;
 }
 
-:root[data-theme="dark"] .client-login-submit:hover { color: #191c1e; background: #ff9a42; }
+:root[data-theme="dark"] .client-login-submit:hover { color: #fff; background: #ff9a42; }
 :root[data-theme="dark"] .client-login-submit:disabled { color: #f8f2eb; background: #75451f; }
 
 .client-login-card,
