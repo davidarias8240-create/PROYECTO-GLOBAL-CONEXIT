@@ -97,7 +97,7 @@ function Desactivados() {
       ) : groups.map(({ entity, metadata, records }) => (
         <section className="mb-4" key={entity}>
           <h3 className="h5">{metadata.titulo}</h3>
-          <div className="tabla-container admin-entity-table">
+          <div className="tabla-container admin-entity-table admin-archived-table">
             <table className="table table-striped table-hover">
               <thead className="table-dark">
                 <tr>
@@ -130,25 +130,34 @@ function Desactivados() {
                       ))}
                       <td>{record.fecha_baja}</td>
                       <td>{record.estado_anterior || "—"}</td>
-                      <td className="d-flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          className="btn btn-success btn-sm"
-                          disabled={restoring === restoreKey || deleting === restoreKey}
-                          onClick={() => handleRestore(entity, id)}
-                        >
-                          {restoring === restoreKey ? "Reactivando..." : "Reactivar"}
-                        </button>
-                        {metadata.archivable && metadata.permisos?.archivar && (
+                      <td>
+                        <div className="admin-archived-actions">
                           <button
                             type="button"
-                            className="btn btn-danger btn-sm"
+                            className="btn btn-success btn-sm"
+                            title={restoring === restoreKey ? "Reactivando registro" : "Reactivar registro"}
+                            aria-label={`Reactivar registro ${id}`}
                             disabled={restoring === restoreKey || deleting === restoreKey}
-                            onClick={() => handlePermanentDelete(entity, id)}
+                            onClick={() => handleRestore(entity, id)}
                           >
-                            {deleting === restoreKey ? "Eliminando..." : "Eliminar permanentemente"}
+                            <i
+                              className={`bi ${restoring === restoreKey ? "bi-arrow-repeat" : "bi-arrow-counterclockwise"}`}
+                              aria-hidden="true"
+                            />
                           </button>
-                        )}
+                          {metadata.archivable && metadata.permisos?.archivar && (
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              title={deleting === restoreKey ? "Eliminando registro" : "Eliminar permanentemente"}
+                              aria-label={`Eliminar permanentemente registro ${id}`}
+                              disabled={restoring === restoreKey || deleting === restoreKey}
+                              onClick={() => handlePermanentDelete(entity, id)}
+                            >
+                              <i className="bi bi-trash" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

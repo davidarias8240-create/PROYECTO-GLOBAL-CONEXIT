@@ -503,6 +503,18 @@ textarea {
 .admin-entity-table .table th:last-child { width: 112px; min-width: 112px; }
 .admin-entity-table .table td:last-child .d-flex { gap: 5px; }
 .admin-entity-table .table td:last-child .btn { padding: 0.4rem 0.55rem; }
+.admin-archived-actions { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.admin-archived-table .table td:last-child .admin-archived-actions .btn {
+  display: inline-flex;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex: 0 0 auto;
+}
+.admin-archived-actions .bi { font-size: 0.95rem; line-height: 1; }
 .request-message-summary { max-width: 260px; font-size: 0.82rem; line-height: 1.35; }
 .request-message-summary summary { cursor: pointer; color: inherit; }
 .request-message-summary summary strong { display: block; font-size: 0.86rem; }
