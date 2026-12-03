@@ -24,14 +24,26 @@ function Desactivados() {
     setLoading(true);
     setError("");
     try {
-      const results = await Promise.all(adminEntities
-        .filter(({ key }) => key !== "auditoria")
-        .map(async ({ key: entity }) => {
+      const entities = adminEntities.filter(({ key }) => key !== "auditoria");
+      const results = new Array(entities.length);
+      let nextIndex = 0;
+      const loadEntity = async () => {
+        while (nextIndex < entities.length) {
+          const index = nextIndex++;
+          const { key: entity } = entities[index];
           const metadata = await obtenerMetadatosEntidad(entity);
-          if (!metadata.archivable) return null;
+          if (!metadata.archivable) {
+            results[index] = null;
+            continue;
+          }
           const response = await obtenerRegistrosEntidad(entity, true);
-          return { entity, metadata, records: response.registros };
-      }));
+          results[index] = { entity, metadata, records: response.registros };
+        }
+      };
+      await Promise.all(Array.from(
+        { length: Math.min(3, entities.length) },
+        () => loadEntity(),
+      ));
       setGroups(results.filter((group) => group && group.records.length > 0));
     } catch (loadError) {
       setError(loadError.message);
