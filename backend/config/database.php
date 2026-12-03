@@ -1,9 +1,9 @@
 <?php
 
 $host = "localhost";
-$db = "global_conexit";
-$user = "root";
-$pass = "";
+$db = "u567671800_global_conexit";
+$user = "u567671800_global_conexit";
+$pass = "Global-2026";
 
 header("Content-Type: application/json; charset=UTF-8");
 
