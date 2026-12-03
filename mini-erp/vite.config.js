@@ -9,7 +9,6 @@ export default defineConfig(({ mode }) => {
     .replace(/\/+$/, '')
 
   return {
-    base: '/mini-erp/',
     plugins: [react(), tailwindcss()],
     server: {
       proxy: {
