@@ -6,6 +6,14 @@ El frontend se compila desde `mini-erp` con `npm run build`. Vite genera el siti
 
 El frontend usa `/backend` en el mismo origen. Para desarrollo, ejecuta `npm run dev` desde `mini-erp`; Vite reenvía las solicitudes a XAMPP en `http://localhost/PROYECTO-GLOBAL-CONEXIT/backend`. Si la carpeta del proyecto bajo `htdocs` tiene otro nombre, configura `VITE_PHP_PROJECT_PATH` con su ruta URL, por ejemplo `/mi-proyecto`.
 
+## Conexión a MySQL en producción
+
+La conexión PHP se configura con las variables de entorno `DB_HOST`, `DB_NAME`, `DB_USER` y `DB_PASS`, o con un archivo privado `backend/config/database.local.php` basado en `backend/config/database.local.php.example`. En Hostinger, copia ese archivo directamente al servidor y completa los valores que aparecen en **Bases de datos MySQL** en hPanel; usa el nombre completo de base de datos y usuario que muestra Hostinger (incluido el prefijo). No subas el archivo privado al repositorio. Si se definen variables de entorno, tienen prioridad sobre el archivo.
+
+Al instalar el esquema, selecciona primero la base de datos correcta en phpMyAdmin y luego importa `mini-erp/Database/datos_dashboard.sql`. El archivo crea las tablas en la base seleccionada; no crea ni cambia a una base llamada `global_conexit`, porque Hostinger asigna nombres con prefijo. Para las migraciones existentes, selecciona esa misma base en phpMyAdmin o sustituye `global_conexit` en los comandos CLI por su nombre completo.
+
+Si la API devuelve un error de conexión, revisa el log de errores de PHP en Hostinger para ver la causa MySQL sin exponerla en la respuesta del navegador. La base instalada debe incluir `admin_bajas`, definida en `datos_dashboard.sql`, para consultar los registros archivados.
+
 ## Correo saliente con PHPMailer
 
 Instala las dependencias desde la raíz del proyecto:

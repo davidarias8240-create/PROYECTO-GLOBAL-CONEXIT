@@ -1,2 +1,3 @@
 /vendor/
 /backend/config/mail.local.php
+/backend/config/database.local.php
