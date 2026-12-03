@@ -24,14 +24,14 @@ function Desactivados() {
     setLoading(true);
     setError("");
     try {
-      const results = await Promise.all(adminEntities
-        .filter(({ key }) => key !== "auditoria")
-        .map(async ({ key: entity }) => {
-          const metadata = await obtenerMetadatosEntidad(entity);
-          if (!metadata.archivable) return null;
-          const response = await obtenerRegistrosEntidad(entity, true);
-          return { entity, metadata, records: response.registros };
-      }));
+      const entities = adminEntities.filter(({ key }) => key !== "auditoria");
+      const results = [];
+      for (const { key: entity } of entities) {
+        const metadata = await obtenerMetadatosEntidad(entity);
+        if (!metadata.archivable) continue;
+        const response = await obtenerRegistrosEntidad(entity, true);
+        results.push({ entity, metadata, records: response.registros });
+      }
       setGroups(results.filter((group) => group && group.records.length > 0));
     } catch (loadError) {
       setError(loadError.message);
@@ -45,17 +45,25 @@ function Desactivados() {
   }, [loadArchived]);
 
   const handleRestore = async (entity, id) => {
+    const isUser = entity === "usuarios";
+    const actionLabel = isUser ? "Habilitar" : "Reactivar";
     if (!await confirmAction({
-      title: "¿Reactivar este registro?",
-      text: "El registro volverá a estar disponible en su listado.",
-      confirmButtonText: "Reactivar",
+      title: `¿${actionLabel} este ${isUser ? "usuario" : "registro"}?`,
+      text: isUser
+        ? "La cuenta volverá a estar activa."
+        : "El registro volverá a estar disponible en su listado.",
+      confirmButtonText: actionLabel,
     })) return;
     setRestoring(`${entity}:${id}`);
     setError("");
     setNotice("");
     try {
       await reactivarRegistroEntidad(entity, id);
-      await showSuccessAlert("Registro reactivado", "El registro se reactivó correctamente.");
+      const stateLabel = isUser ? "habilitado" : "reactivado";
+      await showSuccessAlert(
+        isUser ? "Usuario habilitado" : "Registro reactivado",
+        `El registro se ${stateLabel} correctamente.`,
+      );
       await loadArchived();
     } catch (restoreError) {
       await showErrorAlert("No se pudo reactivar el registro", restoreError.message);
@@ -89,10 +97,17 @@ function Desactivados() {
       <h2>Registros desactivados</h2>
       <p className="text-muted">Los datos se conservan; puedes devolverlos a su listado cuando lo necesites.</p>
       {notice && <p className="alert alert-success" role="status">{notice}</p>}
-      {error && <p className="alert alert-danger" role="alert">{error}</p>}
+      {error && (
+        <div className="alert alert-danger" role="alert">
+          <p className="mb-2">{error}</p>
+          <button type="button" className="btn btn-outline-danger btn-sm" onClick={loadArchived}>
+            Reintentar
+          </button>
+        </div>
+      )}
       {loading ? (
         <p role="status">Cargando registros desactivados...</p>
-      ) : groups.length === 0 ? (
+      ) : error ? null : groups.length === 0 ? (
         <div className="dashboard-card"><p className="mb-0">No hay registros desactivados.</p></div>
       ) : groups.map(({ entity, metadata, records }) => (
         <section className="mb-4" key={entity}>
@@ -133,20 +148,44 @@ function Desactivados() {
                       <td className="d-flex flex-wrap gap-2">
                         <button
                           type="button"
-                          className="btn btn-success btn-sm"
+                          className="btn btn-success btn-sm d-inline-flex align-items-center justify-content-center"
+                          title={entity === "usuarios" ? "Habilitar" : "Reactivar"}
+                          aria-label={restoring === restoreKey
+                            ? (entity === "usuarios" ? "Habilitando..." : "Reactivando...")
+                            : (entity === "usuarios" ? "Habilitar" : "Reactivar")}
+                          aria-busy={restoring === restoreKey}
                           disabled={restoring === restoreKey || deleting === restoreKey}
                           onClick={() => handleRestore(entity, id)}
                         >
-                          {restoring === restoreKey ? "Reactivando..." : "Reactivar"}
+                          <i
+                            className={`bi ${restoring === restoreKey ? "bi-arrow-repeat" : "bi-arrow-counterclockwise"}`}
+                            aria-hidden="true"
+                          />
+                          <span className="visually-hidden">
+                            {restoring === restoreKey
+                              ? (entity === "usuarios" ? "Habilitando..." : "Reactivando...")
+                              : (entity === "usuarios" ? "Habilitar" : "Reactivar")}
+                          </span>
                         </button>
                         {metadata.archivable && metadata.permisos?.archivar && (
                           <button
                             type="button"
-                            className="btn btn-danger btn-sm"
+                            className="btn btn-danger btn-sm d-inline-flex align-items-center justify-content-center"
+                            title="Eliminar permanentemente"
+                            aria-label={deleting === restoreKey
+                              ? "Eliminando permanentemente..."
+                              : "Eliminar permanentemente"}
+                            aria-busy={deleting === restoreKey}
                             disabled={restoring === restoreKey || deleting === restoreKey}
                             onClick={() => handlePermanentDelete(entity, id)}
                           >
-                            {deleting === restoreKey ? "Eliminando..." : "Eliminar permanentemente"}
+                            <i
+                              className={`bi ${deleting === restoreKey ? "bi-arrow-repeat" : "bi-trash3"}`}
+                              aria-hidden="true"
+                            />
+                            <span className="visually-hidden">
+                              {deleting === restoreKey ? "Eliminando permanentemente..." : "Eliminar permanentemente"}
+                            </span>
                           </button>
                         )}
                       </td>
