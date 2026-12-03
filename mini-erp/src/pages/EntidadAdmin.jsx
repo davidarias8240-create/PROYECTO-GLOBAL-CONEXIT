@@ -677,7 +677,6 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
   const [loading, setLoading] = useState(true);
   const [loadingCustomerDetail, setLoadingCustomerDetail] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [archiving, setArchiving] = useState("");
   const [billingCycles, setBillingCycles] = useState([]);
   const [billingCycleId, setBillingCycleId] = useState("");
   const [billingMonth, setBillingMonth] = useState("");
@@ -1422,14 +1421,11 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
     const id = row[metadata.clave];
     const isUser = entity === "usuarios";
     if (!await confirmAction({
-      title: `¿${isUser ? "Deshabilitar este usuario" : "Desactivar este registro"}?`,
-      text: isUser
-        ? "Podrás habilitarlo después desde la sección de registros desactivados."
-        : "Podrás reactivarlo después desde la sección de registros desactivados.",
+      title: `¿${isUser ? "Deshabilitar" : "Desactivar"} este registro?`,
+      text: "Podrás reactivarlo después desde la sección de registros desactivados.",
       confirmButtonText: isUser ? "Deshabilitar" : "Desactivar",
     })) return;
 
-    setArchiving(`${entity}:${id}`);
     setError("");
     setNotice("");
     try {
@@ -1440,12 +1436,7 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
       );
       await loadData(entity === "clientes" ? search.trim() : "");
     } catch (archiveError) {
-      await showErrorAlert(
-        isUser ? "No se pudo deshabilitar el usuario" : "No se pudo desactivar el registro",
-        archiveError.message,
-      );
-    } finally {
-      setArchiving("");
+      await showErrorAlert("No se pudo desactivar el registro", archiveError.message);
     }
   };
 
@@ -2374,9 +2365,8 @@ function EntityAdmin({ entity, customerId = null, customerUserId = null }) {
                             <button
                               type="button"
                               className="btn btn-outline-danger btn-sm"
-                              title={entity === "usuarios" ? "Deshabilitar" : "Desactivar"}
-                              aria-label={entity === "usuarios" ? "Deshabilitar" : "Desactivar"}
-                              disabled={archiving === `${entity}:${row[metadata.clave]}`}
+                              title="Desactivar"
+                              aria-label="Desactivar"
                               onClick={(event) => {
                                 event.stopPropagation();
                                 handleArchive(row);

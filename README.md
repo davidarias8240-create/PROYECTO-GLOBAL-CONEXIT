@@ -2,9 +2,9 @@
 
 ## Despliegue en Hostinger
 
-El frontend se compila desde `mini-erp` con `npm run build`. Sube el contenido generado en `dist/` a `public_html/mini-erp/`, el directorio `backend/` a `public_html/backend/` y `.htaccess` a `public_html/`. El frontend se sirve desde `/mini-erp/`, mientras que las llamadas PHP usan `/backend/` en el mismo dominio. El `.htaccess` deja las rutas del backend intactas y reenvía las rutas de navegación del frontend a `mini-erp/index.html`.
+El frontend se compila desde `mini-erp` con `npm run build`. Vite genera el sitio en `dist/` en la raíz del repositorio; el `.htaccess` raíz lo sirve en `/` y deja las rutas `/backend` para PHP. Si el despliegue de Git no ejecuta el build, incluye en el repositorio el contenido generado en `dist/`.
 
-El frontend usa `/backend` en el mismo origen. Para desarrollo, ejecuta `npm run dev` desde `mini-erp` y visita `http://localhost:5173/mini-erp/`; Vite reenvía las solicitudes a XAMPP en `http://localhost/PROYECTO-GLOBAL-CONEXIT/backend`. Si la carpeta del proyecto bajo `htdocs` tiene otro nombre, configura `VITE_PHP_PROJECT_PATH` con su ruta URL, por ejemplo `/mi-proyecto`.
+El frontend usa `/backend` en el mismo origen. Para desarrollo, ejecuta `npm run dev` desde `mini-erp`; Vite reenvía las solicitudes a XAMPP en `http://localhost/PROYECTO-GLOBAL-CONEXIT/backend`. Si la carpeta del proyecto bajo `htdocs` tiene otro nombre, configura `VITE_PHP_PROJECT_PATH` con su ruta URL, por ejemplo `/mi-proyecto`.
 
 ## Correo saliente con PHPMailer
 

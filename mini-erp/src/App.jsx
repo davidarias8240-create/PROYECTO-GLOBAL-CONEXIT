@@ -15,7 +15,7 @@ import { adminEntities } from "./config/adminEntities";
 
 function App() {
     return (
-        <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+        <BrowserRouter>
             <Routes>
                 <Route path="/" element={<Home />} />
 
