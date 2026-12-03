@@ -8,7 +8,7 @@ const currency = new Intl.NumberFormat("es-CO", {
   maximumFractionDigits: 0,
 });
 const number = new Intl.NumberFormat("es-CO");
-const chartColors = ["#246bfd", "#24b5c4", "#7653e8", "#f59a23", "#ec5375"];
+const chartColors = ["#ef7410", "#24b5c4", "#7653e8", "#f59a23", "#ec5375"];
 const monthNames = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
 function percentChange(current, previous) {
@@ -165,8 +165,8 @@ function RevenueChart({ months }) {
         <svg className="dashboard-revenue-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Facturación y recaudo por mes de los últimos doce meses">
           <defs>
             <linearGradient id="dashboard-chart-gradient" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#246bfd" />
-              <stop offset="100%" stopColor="#246bfd" stopOpacity="0" />
+              <stop offset="0%" stopColor="#ef7410" />
+              <stop offset="100%" stopColor="#ef7410" stopOpacity="0" />
             </linearGradient>
           </defs>
           {[0, 1, 2, 3].map((step) => {
@@ -290,7 +290,7 @@ function Dashboard() {
     const summary = data.resumen;
     const openTickets = summary.tickets.ABIERTO + summary.tickets.EN_PROCESO + summary.tickets.PENDIENTE;
     return [
-      { title: "Total de clientes", value: { amount: summary.clientes.total, format: numberFormat }, detail: <><AnimatedNumber value={summary.clientes.activos} /> activos</>, icon: "◎", tone: "blue" },
+      { title: "Total de clientes", value: { amount: summary.clientes.total, format: numberFormat }, detail: <><AnimatedNumber value={summary.clientes.activos} /> activos</>, icon: "◎", tone: "orange" },
       { title: "Contratos activos", value: { amount: summary.contratosActivos, format: numberFormat }, detail: "Servicios en operación", icon: "✓", tone: "green" },
       {
         title: "Facturación del mes",
@@ -309,7 +309,7 @@ function Dashboard() {
       { title: "Facturas vencidas", value: { amount: summary.facturasVencidas, format: numberFormat }, detail: <><AnimatedNumber value={summary.saldoVencido} format={currencyFormat} /> por cobrar</>, icon: "!", tone: "orange" },
       { title: "Tickets sin cerrar", value: { amount: openTickets, format: numberFormat }, detail: <><AnimatedNumber value={summary.tickets.ABIERTO} /> abiertos</>, icon: "?", tone: "pink" },
       { title: "Órdenes pendientes", value: { amount: summary.ordenesPendientes, format: numberFormat }, detail: "Pendientes o programadas", icon: "⌁", tone: "amber" },
-      { title: "Solicitudes nuevas", value: { amount: summary.solicitudesPendientes, format: numberFormat }, detail: "Requieren seguimiento", icon: "＋", tone: "indigo" },
+      { title: "Solicitudes nuevas", value: { amount: summary.solicitudesPendientes, format: numberFormat }, detail: "Requieren seguimiento", icon: "＋", tone: "amber" },
     ];
   }, [data]);
 
@@ -381,7 +381,7 @@ function Dashboard() {
               <div className="dashboard-ticket-states">
                 {[
                   ["ABIERTO", "Abiertos", "pink"],
-                  ["EN_PROCESO", "En proceso", "blue"],
+                  ["EN_PROCESO", "En proceso", "orange"],
                   ["PENDIENTE", "Pendientes", "orange"],
                   ["CERRADO", "Cerrados", "green"],
                 ].map(([key, label, tone]) => (
